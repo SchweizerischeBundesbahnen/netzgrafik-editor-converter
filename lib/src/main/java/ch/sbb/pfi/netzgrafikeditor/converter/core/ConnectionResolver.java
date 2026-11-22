@@ -31,7 +31,7 @@ class ConnectionResolver {
     private final Map<Integer, Port> ports;
     private final Map<Integer, TrainrunSection> sections;
     private final Map<Integer, Trainrun> trains;
-    private final Map<Integer, EnumMap<RouteDirection, List<TrainrunSection>>> sequences;
+    private final Map<Integer, List<EnumMap<RouteDirection, List<TrainrunSection>>>> sequences;
 
     Resolution resolve() {
         List<Leg> legs = new ArrayList<>();
@@ -93,21 +93,25 @@ class ConnectionResolver {
 
     /**
      * Finds the visit of the node in the direction in which the trainrun arrives at it on the section (departs from it
-     * on the section); visit i is the first node of section i in the direction, and visit i + 1 its last.
+     * on the section), in the part of the trainrun the section belongs to; visit i is the first node of section i in
+     * the direction, and visit i + 1 its last.
      */
     private Endpoint findVisit(Trainrun train, TrainrunSection section, Node node, boolean arriving) {
-        for (Map.Entry<RouteDirection, List<TrainrunSection>> entry : sequences.get(train.getId()).entrySet()) {
-            List<TrainrunSection> directedSections = entry.getValue();
-            for (int i = 0; i < directedSections.size(); i++) {
-                TrainrunSection directed = directedSections.get(i);
-                if (directed.getId() != section.getId()) {
-                    continue;
-                }
-                if (arriving && directed.getTargetNodeId() == node.getId()) {
-                    return new Endpoint(train.getId(), entry.getKey(), i + 1);
-                }
-                if (!arriving && directed.getSourceNodeId() == node.getId()) {
-                    return new Endpoint(train.getId(), entry.getKey(), i);
+        List<EnumMap<RouteDirection, List<TrainrunSection>>> parts = sequences.get(train.getId());
+        for (int part = 0; part < parts.size(); part++) {
+            for (Map.Entry<RouteDirection, List<TrainrunSection>> entry : parts.get(part).entrySet()) {
+                List<TrainrunSection> directedSections = entry.getValue();
+                for (int i = 0; i < directedSections.size(); i++) {
+                    TrainrunSection directed = directedSections.get(i);
+                    if (directed.getId() != section.getId()) {
+                        continue;
+                    }
+                    if (arriving && directed.getTargetNodeId() == node.getId()) {
+                        return new Endpoint(train.getId(), part, entry.getKey(), i + 1);
+                    }
+                    if (!arriving && directed.getSourceNodeId() == node.getId()) {
+                        return new Endpoint(train.getId(), part, entry.getKey(), i);
+                    }
                 }
             }
         }
@@ -116,9 +120,9 @@ class ConnectionResolver {
     }
 
     /**
-     * The visit of a node by a trainrun in a direction, by its index in the visits of the direction.
+     * The visit of a node by a part of a trainrun in a direction, by its index in the visits of the direction.
      */
-    record Endpoint(int trainrunId, RouteDirection direction, int visitIndex) {
+    record Endpoint(int trainrunId, int part, RouteDirection direction, int visitIndex) {
     }
 
     /**

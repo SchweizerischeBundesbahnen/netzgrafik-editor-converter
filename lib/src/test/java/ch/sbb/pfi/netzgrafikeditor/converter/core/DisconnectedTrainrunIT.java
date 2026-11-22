@@ -1,5 +1,6 @@
 package ch.sbb.pfi.netzgrafikeditor.converter.core;
 
+import ch.sbb.pfi.netzgrafikeditor.converter.core.validation.ValidationStrategy;
 import ch.sbb.pfi.netzgrafikeditor.converter.adapter.gtfs.GtfsSupplyBuilder;
 import ch.sbb.pfi.netzgrafikeditor.converter.adapter.gtfs.model.GtfsSchedule;
 import ch.sbb.pfi.netzgrafikeditor.converter.adapter.matsim.MatsimSupplyBuilder;
@@ -78,7 +79,8 @@ class DisconnectedTrainrunIT {
         Path output = Files.createTempDirectory("nge-gap-matsim-");
         try {
             RollingStockRepository stock = new NoRollingStockRepository();
-            var builder = new MatsimSupplyBuilder(new NoInfrastructureRepository(),stock,new NoVehicleCircuitsPlanner(stock));
+            var builder = new MatsimSupplyBuilder(new NoInfrastructureRepository(), stock,
+                    new NoVehicleCircuitsPlanner(stock), ValidationStrategy.WARN_ON_ISSUES);
             final Scenario[] result = new Scenario[1];
             new NetworkGraphicConverter<>(config(), new JsonFileReader(input), builder, scenario -> {
                 result[0]=scenario;

@@ -124,6 +124,37 @@ class NetworkGraphicConverterConnectionsTest {
             verify(builder, times(4)).addConnection(anyString(), anyString(), any(), anyString(), any());
         }
 
+        /**
+         * X has a second part from D to E that is not connected to its part from A to B, where it changes to Y.
+         */
+        @Test
+        void connectionLinksThePartOfATrainrunWithAGap(@TempDir Path directory) throws IOException {
+            ObjectMapper mapper = new ObjectMapper();
+            ObjectNode networkGraphic = (ObjectNode) mapper.readTree(CONNECTIONS.getPath().toFile());
+            for (var section : networkGraphic.withArray("trainrunSections")) {
+                if (section.get("id").asInt() == 11) {
+                    // the lower section id makes it the first part of X
+                    ObjectNode part = section.deepCopy();
+                    part.put("id", 5).put("sourceNodeId", 4).put("targetNodeId", 5);
+                    networkGraphic.withArray("trainrunSections").add(part);
+                    break;
+                }
+            }
+            Path file = directory.resolve("connections.json");
+            mapper.writeValue(file.toFile(), networkGraphic);
+
+            new NetworkGraphicConverter<>(config(ValidationStrategy.WARN_ON_ISSUES).build(), new JsonFileReader(file),
+                    builder, sink).run();
+
+            verify(builder).addTransitLine("IC_D_E", "IC");
+            verify(builder).addTransitLine("IC_A_B", "IC");
+            verify(builder).addConnection("B", "IC_A_B_FORWARD", ServiceDayTime.of(6, 5, 0), "IC_B_C_FORWARD",
+                    ServiceDayTime.of(6, 14, 0));
+            verify(builder).addConnection("B", "IC_B_C_REVERSE", ServiceDayTime.of(6, 40, 0), "IC_A_B_REVERSE",
+                    ServiceDayTime.of(6, 50, 0));
+            verify(builder, times(4)).addConnection(anyString(), anyString(), any(), anyString(), any());
+        }
+
         @Test
         void connectionTimeOfANodeIsItsMinimumTransferTime() throws IOException {
             convert(CONNECTION_TIMES, config(ValidationStrategy.WARN_ON_ISSUES).build());

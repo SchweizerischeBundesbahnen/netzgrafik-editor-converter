@@ -21,11 +21,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -280,6 +282,47 @@ class NetworkGraphicConverterTest {
         IllegalStateException exception = assertThrows(IllegalStateException.class, converter::run);
         assertTrue(exception.getMessage().contains("node A (HaltezeitA)"));
         verify(sink, never()).save(any());
+    }
+
+    /**
+     * The Netzgrafik-Editor keeps both parts of a trainrun after a section in its middle was deleted.
+     */
+    @Test
+    void run_trainrunWithAGapIsALinePerPart(@TempDir Path directory) throws IOException {
+        configureServiceDay(ServiceDayTime.MIN, ServiceDayTime.NOON, ServiceDayBoundary.FULL);
+        when(source.load()).thenReturn(modify(TestCase.SIMPLE, directory, networkGraphic -> {
+            // delete section 4 from B to C as the editor does, with its ports and the transitions to them
+            ArrayNode sections = networkGraphic.withArray("trainrunSections");
+            for (int i = sections.size() - 1; i >= 0; i--) {
+                if (sections.get(i).get("id").asInt() == 4) {
+                    sections.remove(i);
+                }
+            }
+            for (JsonNode node : networkGraphic.get("nodes")) {
+                String name = node.get("betriebspunktName").asText();
+                if (name.equals("B") || name.equals("C")) {
+                    ArrayNode ports = (ArrayNode) node.get("ports");
+                    for (int i = ports.size() - 1; i >= 0; i--) {
+                        if (ports.get(i).get("trainrunSectionId").asInt() == 4) {
+                            ports.remove(i);
+                        }
+                    }
+                    ((ArrayNode) node.get("transitions")).removeAll();
+                }
+            }
+        }));
+        converter.run();
+
+        verify(builder).addTransitLine("IC_A_B", "IC");
+        verify(builder).addTransitLine("IC_C_D", "IC");
+        verify(builder, times(2)).addTransitLine(anyString(), anyString());
+        for (String routeId : List.of("IC_A_B_FORWARD", "IC_A_B_REVERSE", "IC_C_D_FORWARD", "IC_C_D_REVERSE")) {
+            verify(builder).addTransitRoute(eq(routeId), anyString(), anyString(), any(), any());
+        }
+
+        // each part departs as drawn: from A at minute 05 and from C at minute 44 of every hour
+        verify(builder).addDeparture("IC_A_B_FORWARD", ServiceDayTime.of(6, 5, 0));
+        verify(builder).addDeparture("IC_C_D_FORWARD", ServiceDayTime.of(6, 44, 0));
     }
 
     private static void removeDwellTimeAtA(ObjectNode networkGraphic) {

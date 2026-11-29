@@ -10,10 +10,15 @@ import ch.sbb.pfi.netzgrafikeditor.converter.util.time.ServiceDayTime;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Set;
 
@@ -89,6 +94,34 @@ class NetworkGraphicConverterConnectionsTest {
             verify(builder).addRoutePass("G_E_C_FORWARD", "B");
             verify(builder, times(4)).addConnection(anyString(), anyString(), any(), anyString(), any());
             verify(builder, never()).forbidTransfers(anyString());
+        }
+
+        /**
+         * A port can outlive its trainrun section in a network graphic that was edited by hand or by another tool.
+         */
+        @Test
+        void connectionToAPortWithoutATrainrunSectionIsLeftOut(@TempDir Path directory) throws IOException {
+            ObjectMapper mapper = new ObjectMapper();
+            ObjectNode networkGraphic = (ObjectNode) mapper.readTree(CONNECTIONS.getPath().toFile());
+            for (var node : networkGraphic.withArray("nodes")) {
+                if (node.get("betriebspunktName").asText().equals("B")) {
+                    ObjectNode port = node.get("ports").get(0).deepCopy();
+                    port.put("id", 999).put("trainrunSectionId", 9999);
+                    ((ObjectNode) node).withArray("ports").add(port);
+                    ((ObjectNode) node).withArray("connections")
+                            .addObject()
+                            .put("id", 99)
+                            .put("port1Id", 112)
+                            .put("port2Id", 999);
+                }
+            }
+            Path file = directory.resolve("connections.json");
+            mapper.writeValue(file.toFile(), networkGraphic);
+
+            new NetworkGraphicConverter<>(config(ValidationStrategy.WARN_ON_ISSUES).build(), new JsonFileReader(file),
+                    builder, sink).run();
+
+            verify(builder, times(4)).addConnection(anyString(), anyString(), any(), anyString(), any());
         }
 
         @Test

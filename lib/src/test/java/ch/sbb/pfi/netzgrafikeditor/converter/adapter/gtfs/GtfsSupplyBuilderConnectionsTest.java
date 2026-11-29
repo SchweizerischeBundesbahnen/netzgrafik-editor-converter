@@ -69,6 +69,15 @@ class GtfsSupplyBuilderConnectionsTest {
     }
 
     @Test
+    void connectionAddedTwiceIsOneTransfer() {
+        // two connections drawn between the same trainruns in a node link the same trips
+        builder.addConnection("b", "x_forward", ServiceDayTime.of(7, 0, 0), "y_forward", ServiceDayTime.of(7, 10, 0));
+        builder.addConnection("b", "x_forward", ServiceDayTime.of(7, 0, 0), "y_forward", ServiceDayTime.of(7, 10, 0));
+
+        assertEquals(1, builder.build().getTransfers().size());
+    }
+
+    @Test
     void forbiddenTransfersAreNotPossibleAtTheStop() {
         GtfsSchedule schedule = builder.forbidTransfers("b").build();
 

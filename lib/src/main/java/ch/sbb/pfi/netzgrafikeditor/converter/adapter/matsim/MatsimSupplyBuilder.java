@@ -6,6 +6,7 @@ import ch.sbb.pfi.netzgrafikeditor.converter.core.supply.DepartureInfo;
 import ch.sbb.pfi.netzgrafikeditor.converter.core.supply.InfrastructureRepository;
 import ch.sbb.pfi.netzgrafikeditor.converter.core.supply.RollingStockRepository;
 import ch.sbb.pfi.netzgrafikeditor.converter.core.supply.StopFacilityInfo;
+import ch.sbb.pfi.netzgrafikeditor.converter.core.supply.SupplyBuilder;
 import ch.sbb.pfi.netzgrafikeditor.converter.core.supply.VehicleAllocation;
 import ch.sbb.pfi.netzgrafikeditor.converter.core.supply.VehicleCircuitsPlanner;
 import ch.sbb.pfi.netzgrafikeditor.converter.core.supply.VehicleTypeInfo;
@@ -96,14 +97,19 @@ public class MatsimSupplyBuilder extends BaseSupplyBuilder<Scenario> {
     }
 
     /**
-     * Fails: without transfers between particular trips, a stop that forbids all other transfers would forbid every
-     * transfer, so the restriction cannot be expressed.
+     * Fails as soon as it is asked for, not only when building: without transfers between particular trips, a stop that
+     * forbids all other transfers would forbid every transfer, so the restriction cannot be expressed.
      */
     @Override
-    protected void buildTransferRestriction(StopFacilityInfo stopFacilityInfo) {
+    public SupplyBuilder<Scenario> forbidTransfers(String stopId) {
         throw new UnsupportedOperationException(String.format(
                 "MATSim cannot restrict the transfers at stop %s to particular trips; convert to a format that can, e.g. GTFS",
-                stopFacilityInfo.getId()));
+                stopId));
+    }
+
+    @Override
+    protected void buildTransferRestriction(StopFacilityInfo stopFacilityInfo) {
+        forbidTransfers(stopFacilityInfo.getId());
     }
 
     @Override

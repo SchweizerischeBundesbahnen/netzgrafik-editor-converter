@@ -57,8 +57,13 @@ class ConnectionResolver {
 
         TrainrunSection section1 = sections.get(port1.getTrainrunSectionId());
         TrainrunSection section2 = sections.get(port2.getTrainrunSectionId());
-        Trainrun train1 = trains.get(section1.getTrainrunId());
-        Trainrun train2 = trains.get(section2.getTrainrunId());
+        Trainrun train1 = section1 == null ? null : trains.get(section1.getTrainrunId());
+        Trainrun train2 = section2 == null ? null : trains.get(section2.getTrainrunId());
+        if (train1 == null || train2 == null) {
+            log.warn("Connection {} at node {} refers to a trainrun section or trainrun that does not exist, skipping",
+                    connection.getId(), node.getBetriebspunktName());
+            return;
+        }
         if (train1.getId() == train2.getId()) {
             log.debug("Connection {} at node {} connects trainrun {} with itself, skipping", connection.getId(),
                     node.getBetriebspunktName(), train1.getName());

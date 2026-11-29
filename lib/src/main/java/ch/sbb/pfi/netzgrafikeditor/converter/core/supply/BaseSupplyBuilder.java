@@ -23,7 +23,8 @@ public abstract class BaseSupplyBuilder<T> implements SupplyBuilder<T> {
     private final Map<String, StopFacilityInfo> stopFacilityInfos = new HashMap<>();
     // insertion order: the first route added to a line names the line in formats like GTFS
     private final Map<String, TransitRouteContainer> transitRouteContainers = new LinkedHashMap<>();
-    private final List<ConnectionInfo> connectionInfos = new ArrayList<>();
+    // a set: two connections drawn between the same trainruns in a node link the same trips
+    private final Set<ConnectionInfo> connectionInfos = new LinkedHashSet<>();
     private final Set<StopFacilityInfo> transferRestrictions = new LinkedHashSet<>();
 
     public BaseSupplyBuilder(InfrastructureRepository infrastructureRepository, RollingStockRepository rollingStockRepository, VehicleCircuitsPlanner vehicleCircuitsPlanner) {

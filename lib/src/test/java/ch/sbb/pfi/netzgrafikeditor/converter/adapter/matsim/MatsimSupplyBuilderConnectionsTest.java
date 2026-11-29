@@ -85,9 +85,8 @@ class MatsimSupplyBuilderConnectionsTest {
 
     @Test
     void forbiddenTransfersCannotBeExpressed() {
-        builder.forbidTransfers("b");
-
-        assertThrows(UnsupportedOperationException.class, builder::build);
+        // fails when asked for, before anything is built
+        assertThrows(UnsupportedOperationException.class, () -> builder.forbidTransfers("b"));
     }
 
 }

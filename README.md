@@ -100,7 +100,8 @@ without depot by the validation strategy, and time-distance diagrams.
 
 ### Connections
 
-The connections drawn in the nodes of the Netzgrafik-Editor become GTFS transfers between the trips they link: a timed
+The connection time of a node becomes the minimum transfer time of its stop (GTFS `transfer_type` 2, MATSim minimal
+transfer time). The connections drawn in the nodes of the Netzgrafik-Editor become GTFS transfers between the trips they link: a timed
 transfer (`transfer_type` 1) from the arriving to the departing trip, which waits for it. With different frequencies,
 only the trips that meet as drawn are connected. MATSim relates transfers to stop facilities only, so the connections
 are left out there.

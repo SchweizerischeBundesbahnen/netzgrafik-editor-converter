@@ -69,6 +69,27 @@ class GtfsSupplyBuilderConnectionsTest {
     }
 
     @Test
+    void minimumTransferTimeIsRequiredAtTheStop() {
+        GtfsSchedule schedule = builder.addMinimumTransferTime("b", Duration.ofMinutes(3))
+                .addConnection("b", "x_forward", ServiceDayTime.of(7, 0, 0), "y_forward", ServiceDayTime.of(7, 10, 0))
+                .build();
+
+        // the transfer between the trips is more specific, so it holds although the stop requires 3 minutes
+        assertEquals(List.of(Transfer.builder()
+                .fromStopId("b")
+                .toStopId("b")
+                .transferType(TransferType.MINIMUM_TIME)
+                .minTransferTime(180)
+                .build(), Transfer.builder()
+                .fromStopId("b")
+                .toStopId("b")
+                .fromTripId("x_forward_2")
+                .toTripId("y_forward_1")
+                .transferType(TransferType.TIMED)
+                .build()), schedule.getTransfers());
+    }
+
+    @Test
     void connectionAddedTwiceIsOneTransfer() {
         // two connections drawn between the same trainruns in a node link the same trips
         builder.addConnection("b", "x_forward", ServiceDayTime.of(7, 0, 0), "y_forward", ServiceDayTime.of(7, 10, 0));

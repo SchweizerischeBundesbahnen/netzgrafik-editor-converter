@@ -33,6 +33,7 @@ package netzgrafikeditor.converter.core {
             +addRouteStop(...)
             +addRoutePass(...)
             +addDeparture(...)
+            +addMinimumTransferTime(...)
             +addConnection(...)
             +forbidTransfers(...)
             +build(): T
@@ -42,6 +43,7 @@ package netzgrafikeditor.converter.core {
             #{abstract}buildStopFacility(...)
             #{abstract}buildTransitRoute(...)
             #{abstract}buildDeparture(...)
+            #{abstract}buildMinimumTransferTime(...)
             #{abstract}buildConnection(...)
             #{abstract}buildTransferRestriction(...)
         }

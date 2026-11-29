@@ -17,9 +17,11 @@ import org.matsim.core.config.ConfigUtils;
 import org.matsim.core.scenario.ScenarioUtils;
 import org.matsim.pt.transitSchedule.api.Departure;
 import org.matsim.pt.transitSchedule.api.TransitRoute;
+import org.matsim.pt.transitSchedule.api.TransitStopFacility;
 import org.matsim.vehicles.Vehicle;
 import org.matsim.vehicles.VehicleType;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -27,6 +29,7 @@ import java.util.Map;
 public class MatsimSupplyBuilder extends BaseSupplyBuilder<Scenario> {
 
     private final Map<String, TransitRoute> transitRoutes = new HashMap<>();
+    private final Map<String, TransitStopFacility> stopFacilities = new HashMap<>();
     private final MatsimSupplyFactory factory;
     private final InfrastructureBuilder infrastructureBuilder;
     private final Scenario scenario;
@@ -45,7 +48,7 @@ public class MatsimSupplyBuilder extends BaseSupplyBuilder<Scenario> {
 
     @Override
     protected void buildStopFacility(StopFacilityInfo stopFacilityInfo) {
-        infrastructureBuilder.buildTransitStopFacility(stopFacilityInfo);
+        stopFacilities.put(stopFacilityInfo.getId(), infrastructureBuilder.buildTransitStopFacility(stopFacilityInfo));
     }
 
     @Override
@@ -78,6 +81,17 @@ public class MatsimSupplyBuilder extends BaseSupplyBuilder<Scenario> {
 
         // add departure to the corresponding transit route
         transitRoutes.get(departureInfo.getTransitRouteInfo().getId()).addDeparture(departure);
+    }
+
+    /**
+     * Builds the minimum transfer time of a stop as the minimal transfer time from the stop facility to itself.
+     */
+    @Override
+    protected void buildMinimumTransferTime(StopFacilityInfo stopFacilityInfo, Duration time) {
+        TransitStopFacility stopFacility = stopFacilities.get(stopFacilityInfo.getId());
+        scenario.getTransitSchedule()
+                .getMinimalTransferTimes()
+                .set(stopFacility.getId(), stopFacility.getId(), time.toSeconds());
     }
 
     /**

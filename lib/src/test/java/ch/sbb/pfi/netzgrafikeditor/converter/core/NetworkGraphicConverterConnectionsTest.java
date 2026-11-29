@@ -125,6 +125,13 @@ class NetworkGraphicConverterConnectionsTest {
         }
 
         @Test
+        void connectionTimeOfANodeIsItsMinimumTransferTime() throws IOException {
+            convert(CONNECTION_TIMES, config(ValidationStrategy.WARN_ON_ISSUES).build());
+
+            verify(builder).addMinimumTransferTime("B", Duration.ofMinutes(3));
+        }
+
+        @Test
         void connectionAtAPassFailsOnIssues() {
             NetworkGraphicConverterConfig config = config(ValidationStrategy.FAIL_ON_ISSUES).build();
 
@@ -242,6 +249,9 @@ class NetworkGraphicConverterConnectionsTest {
                 verify(builder).forbidTransfers(stop);
             }
             verify(builder, never()).forbidTransfers("A");
+
+            // a train changes in no time, so the connection times of the nodes do not apply
+            verify(builder, never()).addMinimumTransferTime(anyString(), any());
         }
 
         @Test

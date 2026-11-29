@@ -23,6 +23,7 @@ public abstract class BaseSupplyBuilder<T> implements SupplyBuilder<T> {
     private final Map<String, StopFacilityInfo> stopFacilityInfos = new HashMap<>();
     // insertion order: the first route added to a line names the line in formats like GTFS
     private final Map<String, TransitRouteContainer> transitRouteContainers = new LinkedHashMap<>();
+    private final Map<StopFacilityInfo, Duration> minimumTransferTimes = new LinkedHashMap<>();
     // a set: two connections drawn between the same trainruns in a node link the same trips
     private final Set<ConnectionInfo> connectionInfos = new LinkedHashSet<>();
     private final Set<StopFacilityInfo> transferRestrictions = new LinkedHashSet<>();
@@ -151,6 +152,21 @@ public abstract class BaseSupplyBuilder<T> implements SupplyBuilder<T> {
     }
 
     @Override
+    public SupplyBuilder<T> addMinimumTransferTime(String stopId, Duration time) {
+        StopFacilityInfo stopFacilityInfo = stopFacilityInfos.get(stopId);
+        if (stopFacilityInfo == null) {
+            throw new IllegalArgumentException("Minimum transfer time at not existing stop with id " + stopId);
+        }
+        if (time.isNegative()) {
+            throw new IllegalArgumentException("Negative minimum transfer time at stop with id " + stopId);
+        }
+
+        minimumTransferTimes.put(stopFacilityInfo, time);
+
+        return this;
+    }
+
+    @Override
     public SupplyBuilder<T> forbidTransfers(String stopId) {
         StopFacilityInfo stopFacilityInfo = stopFacilityInfos.get(stopId);
         if (stopFacilityInfo == null) {
@@ -183,6 +199,8 @@ public abstract class BaseSupplyBuilder<T> implements SupplyBuilder<T> {
         for (VehicleAllocation vehicleAllocation : vehicleAllocations) {
             buildDeparture(vehicleAllocation);
         }
+
+        minimumTransferTimes.forEach(this::buildMinimumTransferTime);
 
         // after the departures, so that a connection can refer to the trips built from them
         for (ConnectionInfo connectionInfo : connectionInfos) {
@@ -219,6 +237,8 @@ public abstract class BaseSupplyBuilder<T> implements SupplyBuilder<T> {
     protected abstract void buildTransitRoute(TransitRouteContainer transitRouteContainer);
 
     protected abstract void buildDeparture(VehicleAllocation vehicleAllocation);
+
+    protected abstract void buildMinimumTransferTime(StopFacilityInfo stopFacilityInfo, Duration time);
 
     protected abstract void buildConnection(ConnectionInfo connectionInfo);
 

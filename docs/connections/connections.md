@@ -22,6 +22,19 @@ different frequencies, only the trips that meet as drawn are connected: if train
 trainrun B every 60 minutes, every other trip of A connects to B, and the others have no partner, as in the network
 graphic. Routes clipped at the service day boundary take part like full routes.
 
+## Connection time
+
+The connection time of a node is the time passengers need to change trains there. The converter writes it as the
+minimum transfer time of the stop, for every node with a connection time above zero:
+
+| Format | Connection time of a node                                                                                     |
+|--------|---------------------------------------------------------------------------------------------------------------|
+| GTFS   | A row of `transfers.txt` from the stop to itself, `transfer_type` 2, with the `min_transfer_time` in seconds. |
+| MATSim | The minimal transfer time from the stop facility to itself.                                                   |
+
+It applies to every change at the stop no connection is drawn for. The non-passenger network does not write it: its
+stops forbid transfers instead.
+
 ## Output
 
 | Format | Connection                                                                                                        |
@@ -34,6 +47,7 @@ trips above one between the stops alone, so the connection holds even where the 
 
 ```text
 from_stop_id,to_stop_id,from_route_id,to_route_id,from_trip_id,to_trip_id,transfer_type,min_transfer_time
+B,B,,,,,2,180
 B,B,,,IC_A_B_FORWARD_1,IC_B_C_FORWARD_1,1,
 ```
 

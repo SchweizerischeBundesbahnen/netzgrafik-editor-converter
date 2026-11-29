@@ -15,6 +15,7 @@ import org.matsim.api.core.v01.Scenario;
 import org.matsim.pt.transitSchedule.api.TransitLine;
 import org.matsim.pt.transitSchedule.api.TransitRoute;
 import org.matsim.pt.transitSchedule.api.TransitRouteStop;
+import org.matsim.pt.transitSchedule.api.TransitStopFacility;
 
 import java.time.Duration;
 
@@ -74,6 +75,21 @@ class MatsimSupplyBuilderConnectionsTest {
         TransitRouteStop regular = getStop(scenario, "y", "y_forward", 1);
         assertTrue(regular.isAllowBoarding());
         assertTrue(regular.isAllowAlighting());
+    }
+
+    @Test
+    void minimumTransferTimeIsTheMinimalTransferTimeOfTheStopFacility() {
+        Scenario scenario = builder.addMinimumTransferTime("b", Duration.ofMinutes(3)).build();
+
+        Id<TransitStopFacility> stopId = scenario.getTransitSchedule()
+                .getFacilities()
+                .values()
+                .stream()
+                .filter(facility -> facility.getName().equals("Stop B"))
+                .findFirst()
+                .orElseThrow()
+                .getId();
+        assertEquals(180, scenario.getTransitSchedule().getMinimalTransferTimes().get(stopId, stopId));
     }
 
     @Test

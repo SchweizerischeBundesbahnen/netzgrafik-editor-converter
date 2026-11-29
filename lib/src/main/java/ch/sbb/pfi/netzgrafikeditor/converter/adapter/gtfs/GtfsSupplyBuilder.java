@@ -151,6 +151,19 @@ public class GtfsSupplyBuilder extends BaseSupplyBuilder<GtfsSchedule> {
     }
 
     /**
+     * Builds the minimum transfer time of a stop as a transfer from the stop to itself that requires the time.
+     */
+    @Override
+    protected void buildMinimumTransferTime(StopFacilityInfo stopFacilityInfo, Duration time) {
+        transfers.add(Transfer.builder()
+                .fromStopId(stopFacilityInfo.getId())
+                .toStopId(stopFacilityInfo.getId())
+                .transferType(TransferType.MINIMUM_TIME)
+                .minTransferTime((int) time.toSeconds())
+                .build());
+    }
+
+    /**
      * Builds a connection as a timed transfer from the arriving to the departing trip, which takes precedence over a
      * transfer between the stops alone.
      */

@@ -25,6 +25,12 @@ public interface SupplyBuilder<T> {
     SupplyBuilder<T> addConnection(String stopId, String fromRouteId, ServiceDayTime fromDeparture, String toRouteId, ServiceDayTime toDeparture);
 
     /**
+     * Sets the minimum time to change between trips at a stop. A connection added for particular trips of the stop
+     * takes precedence over it.
+     */
+    SupplyBuilder<T> addMinimumTransferTime(String stopId, Duration time);
+
+    /**
      * Forbids transfers at a stop, except at the connections added for it.
      */
     SupplyBuilder<T> forbidTransfers(String stopId);

@@ -154,6 +154,13 @@ public class NetworkGraphicConverter<T> {
             // coordinates from the infrastructure repository.
             builder.addStopFacility(node.getBetriebspunktName(), node.getFullName(), node.getPositionX(),
                     -node.getPositionY());
+
+            // the connection time of the node is the time needed to change trains there; the non-passenger network
+            // forbids transfers at its stops instead
+            Duration connectionTime = toDuration(node.getConnectionTime());
+            if (!config.isNonPassengerNetwork() && connectionTime.isPositive()) {
+                builder.addMinimumTransferTime(node.getBetriebspunktName(), connectionTime);
+            }
         }
     }
 

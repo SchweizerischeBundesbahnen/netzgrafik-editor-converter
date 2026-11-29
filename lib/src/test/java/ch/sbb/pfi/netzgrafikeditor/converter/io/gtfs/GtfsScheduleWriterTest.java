@@ -41,6 +41,11 @@ class GtfsScheduleWriterTest {
                     .fromStopId("b")
                     .toStopId("b")
                     .transferType(TransferType.NOT_POSSIBLE)
+                    .build(), Transfer.builder()
+                    .fromStopId("c")
+                    .toStopId("c")
+                    .transferType(TransferType.MINIMUM_TIME)
+                    .minTransferTime(180)
                     .build()))
             .build();
 
@@ -77,7 +82,7 @@ class GtfsScheduleWriterTest {
             List<String> lines = Files.readAllLines(outputDir.resolve("transfers.txt"));
             assertEquals(List.of(
                     "from_stop_id,to_stop_id,from_route_id,to_route_id,from_trip_id,to_trip_id,transfer_type,min_transfer_time",
-                    "a,a,,,trip1,trip2,1,", "b,b,,,,,3,"), lines);
+                    "a,a,,,trip1,trip2,1,", "b,b,,,,,3,", "c,c,,,,,2,180"), lines);
         }
 
         @Test

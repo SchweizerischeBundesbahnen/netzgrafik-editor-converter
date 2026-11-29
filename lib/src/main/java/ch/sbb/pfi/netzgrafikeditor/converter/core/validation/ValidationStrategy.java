@@ -9,10 +9,11 @@ import lombok.extern.slf4j.Slf4j;
  * <p>
  * The strategy applies to invalid IDs of nodes and trainruns and, with the service day boundary
  * {@link ServiceDayBoundary#DEPOT}, to lines without a stop labelled as depot, whose trips then only start and end at
- * the line termini. It applies to the connections drawn in the network graphic that cannot be converted as drawn, and,
- * with the MATSim output, to tracks of the infrastructure repository that do not form a continuous path between their
- * stops (see {@link InfrastructureRepository#getTrack}). Missing depots, connections and broken tracks cannot be
- * repaired, so the repairing strategies only warn about them.
+ * the line termini. It applies to nodes without a dwell time for the category of a trainrun that stops there, which
+ * falls back to the connection time of the node, and to the connections drawn in the network graphic that cannot be
+ * converted as drawn. With the MATSim output, it applies to tracks of the infrastructure repository that do not form a
+ * continuous path between their stops (see {@link InfrastructureRepository#getTrack}). Missing depots and dwell times,
+ * connections and broken tracks cannot be repaired, so the repairing strategies only warn about them.
  */
 @Slf4j
 public enum ValidationStrategy {

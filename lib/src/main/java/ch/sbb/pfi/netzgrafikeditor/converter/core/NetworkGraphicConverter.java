@@ -40,6 +40,12 @@ import java.util.stream.Collectors;
 public class NetworkGraphicConverter<T> {
 
     private static final double SECONDS_PER_MINUTE = 60.;
+    private static final double MINUTES_PER_HOUR = 60.;
+
+    /**
+     * How far two times may differ and still be the same minute of the hour, in minutes.
+     */
+    private static final double SAME_MINUTE = 1e-6;
 
     private final NetworkGraphicConverterConfig config;
     private final NetworkGraphicSource source;
@@ -50,6 +56,7 @@ public class NetworkGraphicConverter<T> {
     private Lookup lookup;
     private Set<Integer> depots;
     private Set<String> linesWithoutDepot;
+    private Set<String> missingDwellTimes;
     private Map<PatternKey, RoutePattern> patterns;
     private Set<String> servedStops;
     private List<ConnectionIssue> connectionIssues;
@@ -100,6 +107,7 @@ public class NetworkGraphicConverter<T> {
         addStops();
         addTrains();
         handleLinesWithoutDepot();
+        handleMissingDwellTimes();
         handleConnectionIssues();
 
         sink.save(builder.build());
@@ -114,6 +122,7 @@ public class NetworkGraphicConverter<T> {
         lookup = new Lookup(network);
         depots = config.getServiceDayBoundary() == ServiceDayBoundary.DEPOT ? findDepots(network) : Set.of();
         linesWithoutDepot = new TreeSet<>();
+        missingDwellTimes = new TreeSet<>();
         patterns = new HashMap<>();
         servedStops = new TreeSet<>();
         connectionIssues = new ArrayList<>();
@@ -300,7 +309,8 @@ public class NetworkGraphicConverter<T> {
                 double dwellTime = DwellTime.fromSections(currentSection, sections.get(i + 1));
 
                 // check consistency of dwell time from network graphic against dwell time from category
-                DwellTime.warnOnInconsistency(toDuration(dwellTime), train, targetNode, fachCategory);
+                DwellTime.warnOnInconsistency(toDuration(dwellTime), train, targetNode, fachCategory,
+                        missingDwellTimes);
 
                 elapsed += dwellTime;
                 visits.add(new Visit(targetNode, false, arrival, toDuration(elapsed), access));
@@ -343,7 +353,8 @@ public class NetworkGraphicConverter<T> {
      * where a train changes to another trainrun in no time.
      */
     private Duration terminalDwellTime(Node node, String fachCategory) {
-        return config.isNonPassengerNetwork() ? Duration.ZERO : DwellTime.fromCategory(node, fachCategory);
+        return config.isNonPassengerNetwork() ? Duration.ZERO : DwellTime.fromCategory(node, fachCategory,
+                missingDwellTimes);
     }
 
     /**
@@ -436,6 +447,23 @@ public class NetworkGraphicConverter<T> {
             case SKIP_VALIDATION -> log.debug(message);
             case FAIL_ON_ISSUES -> throw new IllegalStateException(message);
             default -> log.warn("{}, their trips only start and end at the termini", message);
+        }
+    }
+
+    /**
+     * Handle the nodes without a dwell time for the category of a trainrun that starts, ends or stops there, which
+     * falls back to the connection time of the node, according to the validation strategy.
+     */
+    private void handleMissingDwellTimes() {
+        if (missingDwellTimes.isEmpty()) {
+            return;
+        }
+
+        String message = String.format("No dwell time of the trainrun category at %s", missingDwellTimes);
+        switch (config.getValidationStrategy()) {
+            case SKIP_VALIDATION -> log.debug(message);
+            case FAIL_ON_ISSUES -> throw new IllegalStateException(message);
+            default -> log.warn("{}, using the connection time of the node instead", message);
         }
     }
 
@@ -622,22 +650,23 @@ public class NetworkGraphicConverter<T> {
     }
 
     /**
-     * Create departure times in day time intervals.
+     * Create departure times in day time intervals, each once and in the order of time.
      **/
     private List<ServiceDayTime> createDepartureTimes(List<DayTimeInterval> timeIntervals, Trainrun train, TrainrunSection firstSection) {
         final int frequency = getFrequency(train);
 
-        List<ServiceDayTime> departures = new ArrayList<>();
+        // a set in the order of time: a train within two overlapping intervals departs once
+        Set<Integer> departureTimes = new TreeSet<>();
         for (DayTimeInterval dti : timeIntervals) {
             int fromTime = (int) Math.round(dti.getFrom() * SECONDS_PER_MINUTE);
             int toTime = (int) Math.round(dti.getTo() * SECONDS_PER_MINUTE);
             for (int departureTime = firstDepartureAtOrAfter(train, firstSection,
                     fromTime); departureTime < toTime; departureTime += frequency) {
-                departures.add(new ServiceDayTime(departureTime));
+                departureTimes.add(departureTime);
             }
         }
 
-        return departures;
+        return departureTimes.stream().map(ServiceDayTime::new).toList();
     }
 
     /**
@@ -791,9 +820,10 @@ public class NetworkGraphicConverter<T> {
         /**
          * Get the dwell time of a train category at a node
          * <p>
-         * If the fach category is uncategorized, then the connection time of the node is returned.
+         * If the fach category is uncategorized, or the node has no dwell time for it, then the connection time of the
+         * node is returned; a node without the dwell time is added to the missing ones.
          */
-        private static Duration fromCategory(Node node, String fachCategory) {
+        private static Duration fromCategory(Node node, String fachCategory, Set<String> missing) {
 
             if (fachCategory.equals(UNCATEGORIZED)) {
                 Duration dwellTime = Duration.ofSeconds(Math.round(node.getConnectionTime() * SECONDS_PER_MINUTE));
@@ -805,9 +835,8 @@ public class NetworkGraphicConverter<T> {
             TrainrunCategoryHaltezeit trainrunCategoryHaltezeit = node.getTrainrunCategoryHaltezeiten()
                     .get(fachCategory);
             if (trainrunCategoryHaltezeit == null) {
-                String message = String.format("Invalid fachCategory value %s at node %s.", fachCategory,
-                        node.getBetriebspunktName());
-                throw new IllegalStateException(message);
+                missing.add(String.format("node %s (%s)", node.getBetriebspunktName(), fachCategory));
+                return Duration.ofSeconds(Math.round(node.getConnectionTime() * SECONDS_PER_MINUTE));
             }
 
             if (trainrunCategoryHaltezeit.isNoHalt()) {
@@ -819,23 +848,30 @@ public class NetworkGraphicConverter<T> {
 
         /**
          * Get the dwell time at the node between two sections in minutes, unrounded.
+         * <p>
+         * The minutes of the hour give the dwell time modulo an hour (arrival at 59, departure at 1: 2 minutes). The
+         * consecutive times give it outright, and are used where they agree with the minutes of the hour, which tells
+         * a dwell time of 62 minutes from one of 2 minutes.
          */
         private static double fromSections(TrainrunSection currentSection, TrainrunSection nextSection) {
             double arrivalTime = currentSection.getTargetArrival().getTime();
             double departureTime = nextSection.getSourceDeparture().getTime();
+            double withinHour = ((departureTime - arrivalTime) % MINUTES_PER_HOUR + MINUTES_PER_HOUR) % MINUTES_PER_HOUR;
 
-            if (arrivalTime > departureTime) {
-                // special case: The departure time is in the next hour
-                // example: arrivalTime = 59, departureTime = 1; actual dwell time = 2 minutes
-                return departureTime + 60 - arrivalTime;
-            } else {
-                // normal case: Arrival time is before departure time within the same hour
-                return departureTime - arrivalTime;
+            double consecutive = nextSection.getSourceDeparture().getConsecutiveTime() - currentSection.getTargetArrival()
+                    .getConsecutiveTime();
+            if (consecutive >= withinHour) {
+                double beyondTheHour = (consecutive - withinHour) % MINUTES_PER_HOUR;
+                if (beyondTheHour < SAME_MINUTE || MINUTES_PER_HOUR - beyondTheHour < SAME_MINUTE) {
+                    return consecutive;
+                }
             }
+
+            return withinHour;
         }
 
-        private static void warnOnInconsistency(Duration dwellTime, Trainrun train, Node targetNode, String fachCategory) {
-            Duration dwellTimeFromCategory = DwellTime.fromCategory(targetNode, fachCategory);
+        private static void warnOnInconsistency(Duration dwellTime, Trainrun train, Node targetNode, String fachCategory, Set<String> missing) {
+            Duration dwellTimeFromCategory = DwellTime.fromCategory(targetNode, fachCategory, missing);
             if (!dwellTime.equals(dwellTimeFromCategory)) {
                 log.warn("Dwell time inconsistency: trainrun={}, node={}, category={}, expected={}s, actual={}s.",
                         train.getName(), targetNode.getBetriebspunktName(), fachCategory,

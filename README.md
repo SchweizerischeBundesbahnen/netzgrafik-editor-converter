@@ -98,6 +98,12 @@ count as depots.
 See [Service Day Boundary](docs/service-day-boundary/service-day-boundary.md) for the exact rules, the handling of lines
 without depot by the validation strategy, and time-distance diagrams.
 
+### Trainruns with a gap
+
+The Netzgrafik-Editor keeps the parts of a trainrun after a section in its middle was deleted, e.g. for a partial
+cancellation. The converter writes each connected part as a line of its own, named after its first and last node, with
+the times drawn for it.
+
 ### Connections
 
 The connection time of a node becomes the minimum transfer time of its stop (GTFS `transfer_type` 2, MATSim minimal

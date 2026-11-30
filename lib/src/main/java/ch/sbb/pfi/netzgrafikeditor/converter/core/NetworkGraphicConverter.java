@@ -176,14 +176,16 @@ public class NetworkGraphicConverter<T> {
             sequence.add(section);
         }
 
-        Map<Integer, EnumMap<RouteDirection, List<TrainrunSection>>> directedSequences = new LinkedHashMap<>();
+        // the Netzgrafik-Editor keeps the parts of a trainrun with a gap, e.g. after a section in its middle was
+        // deleted, so a trainrun has a directed sequence for each of its connected parts
+        Map<Integer, List<EnumMap<RouteDirection, List<TrainrunSection>>>> directedSequences = new LinkedHashMap<>();
         for (Map.Entry<Integer, SectionSequenceBuilder> entry : sequences.entrySet()) {
             Trainrun train = lookup.trains.get(entry.getKey());
-            directedSequences.put(train.getId(), entry.getValue().build(train.getDirection()));
+            directedSequences.put(train.getId(), entry.getValue().buildParts(train.getDirection()));
         }
 
-        // add a transit line with a transit route per direction for each train
-        for (Map.Entry<Integer, EnumMap<RouteDirection, List<TrainrunSection>>> entry : directedSequences.entrySet()) {
+        // add a transit line with a transit route per direction for each part of a train
+        for (Map.Entry<Integer, List<EnumMap<RouteDirection, List<TrainrunSection>>>> entry : directedSequences.entrySet()) {
             Trainrun train = lookup.trains.get(entry.getKey());
             if (config.isNonPassengerNetwork() && isPassenger(train)) {
                 log.debug("Leaving out train {} with passenger service from the non-passenger network",
@@ -191,8 +193,16 @@ public class NetworkGraphicConverter<T> {
                 continue;
             }
 
+            List<EnumMap<RouteDirection, List<TrainrunSection>>> parts = entry.getValue();
+            if (parts.size() > 1) {
+                log.info("Train {} has {} parts that are not connected, adding a line for each", describe(train),
+                        parts.size());
+            }
+
             log.debug("Adding train {}", train.getName());
-            createAndAddTransitLine(train, entry.getValue());
+            for (int part = 0; part < parts.size(); part++) {
+                createAndAddTransitLine(train, part, parts.get(part));
+            }
         }
 
         ConnectionResolver.Resolution connections = new ConnectionResolver(lookup.nodes, lookup.ports, lookup.sections,
@@ -223,18 +233,18 @@ public class NetworkGraphicConverter<T> {
                 StopAccess.NONE;
     }
 
-    private void createAndAddTransitLine(Trainrun train, EnumMap<RouteDirection, List<TrainrunSection>> sequence) {
+    private void createAndAddTransitLine(Trainrun train, int part, EnumMap<RouteDirection, List<TrainrunSection>> sequence) {
 
         String category = lookup.categories.get(train.getCategoryId()).getShortName();
         String lineId = createTransitLineId(train, sequence.get(RouteDirection.FORWARD), category);
         builder.addTransitLine(lineId, category);
 
         // add transit route for each direction the train operates in
-        sequence.forEach((direction, sections) -> createAndAddTransitRoute(lineId, train, sections, direction));
+        sequence.forEach((direction, sections) -> createAndAddTransitRoute(lineId, train, part, sections, direction));
 
     }
 
-    private void createAndAddTransitRoute(String lineId, Trainrun train, List<TrainrunSection> sections, RouteDirection direction) {
+    private void createAndAddTransitRoute(String lineId, Trainrun train, int part, List<TrainrunSection> sections, RouteDirection direction) {
 
         // create transit route over all nodes of the sections
         String routeId = createTransitRouteId(lineId, direction);
@@ -242,7 +252,7 @@ public class NetworkGraphicConverter<T> {
         List<Visit> visits = createVisits(train, sections, fachCategory);
         RoutePattern pattern = new RoutePattern(visits, getDeparturePattern(sections.getFirst()), getFrequency(train),
                 new ArrayList<>());
-        patterns.put(new PatternKey(train.getId(), direction), pattern);
+        patterns.put(new PatternKey(train.getId(), part, direction), pattern);
         addTransitRoute(routeId, lineId, visits, 0, visits.size() - 1, fachCategory);
 
         // trainruns with day time intervals always run full trips, the boundary only applies to the whole service day
@@ -485,10 +495,8 @@ public class NetworkGraphicConverter<T> {
                 continue;
             }
 
-            RoutePattern arrivingPattern = patterns.get(
-                    new PatternKey(leg.arriving().trainrunId(), leg.arriving().direction()));
-            RoutePattern departingPattern = patterns.get(
-                    new PatternKey(leg.departing().trainrunId(), leg.departing().direction()));
+            RoutePattern arrivingPattern = patterns.get(PatternKey.of(leg.arriving()));
+            RoutePattern departingPattern = patterns.get(PatternKey.of(leg.departing()));
             Visit arrival = arrivingPattern.visits().get(leg.arriving().visitIndex());
             Visit departure = departingPattern.visits().get(leg.departing().visitIndex());
             if (arrival.pass() || departure.pass()) {
@@ -755,9 +763,14 @@ public class NetworkGraphicConverter<T> {
     }
 
     /**
-     * A trainrun in a direction, as the key of its {@link RoutePattern}.
+     * A part of a trainrun in a direction, as the key of its {@link RoutePattern}.
      */
-    private record PatternKey(int trainrunId, RouteDirection direction) {
+    private record PatternKey(int trainrunId, int part, RouteDirection direction) {
+
+        private static PatternKey of(ConnectionResolver.Endpoint endpoint) {
+            return new PatternKey(endpoint.trainrunId(), endpoint.part(), endpoint.direction());
+        }
+
     }
 
     /**

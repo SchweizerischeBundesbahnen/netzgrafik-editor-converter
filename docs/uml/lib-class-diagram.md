@@ -29,9 +29,13 @@ package netzgrafikeditor.converter.core {
         interface SupplyBuilder<T> {
             +addStopFacility(...)
             +addTransitLine(...)
+            +addTransitRoute(...)
             +addRouteStop(...)
             +addRoutePass(...)
             +addDeparture(...)
+            +addMinimumTransferTime(...)
+            +addConnection(...)
+            +forbidTransfers(...)
             +build(): T
         }
 
@@ -39,6 +43,9 @@ package netzgrafikeditor.converter.core {
             #{abstract}buildStopFacility(...)
             #{abstract}buildTransitRoute(...)
             #{abstract}buildDeparture(...)
+            #{abstract}buildMinimumTransferTime(...)
+            #{abstract}buildConnection(...)
+            #{abstract}buildTransferRestriction(...)
         }
 
         interface InfrastructureRepository {

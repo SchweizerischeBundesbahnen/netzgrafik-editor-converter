@@ -1,5 +1,24 @@
 # Changelog
 
+## [5.0.0](https://github.com/SchweizerischeBundesbahnen/netzgrafik-editor-converter/compare/v4.1.0...v5.0.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* SupplyBuilder#addTransitRoute and #addRouteStop take the StopAccess of the stop, which RouteStop carries. SupplyBuilder has the new methods addConnection and forbidTransfers, which a builder based on BaseSupplyBuilder implements in buildConnection and buildTransferRestriction. MatsimSupplyBuilder no longer has a constructor without the validation strategy for its tracks. The deprecated validation strategy REMOVE_DOTS_AND_REPLACE_WHITESPACE is removed: fix the IDs in the network graphic, or use REPLACE_WHITESPACE or REMOVE_SPECIAL_CHARACTERS.
+* **matsim:** TrackSegmentInfo takes a from and a to TrackNodeInfo instead of two coordinates, and InfrastructureRepository#getTrack must return segments that start at the node of the from stop, end at the node of the to stop and share the node ids where they meet.
+
+### Features
+
+* convert drawn connections into GTFS transfers ([#239](https://github.com/SchweizerischeBundesbahnen/netzgrafik-editor-converter/issues/239)) ([21aedff](https://github.com/SchweizerischeBundesbahnen/netzgrafik-editor-converter/commit/21aedffff73cdea40aa533c2c82c5293bdbee531))
+
+
+### Bug Fixes
+
+* **converter:** preserve disconnected trainrun sections ([#242](https://github.com/SchweizerischeBundesbahnen/netzgrafik-editor-converter/issues/242)) ([b9234a5](https://github.com/SchweizerischeBundesbahnen/netzgrafik-editor-converter/commit/b9234a558d6461f5c3dbd48a57e0f8790ecf0636))
+* **matsim:** connect the segments of a track through named junctions ([#235](https://github.com/SchweizerischeBundesbahnen/netzgrafik-editor-converter/issues/235)) ([635114c](https://github.com/SchweizerischeBundesbahnen/netzgrafik-editor-converter/commit/635114c866e6b7c79300aeb8859ff7a2b81c7961))
+* sum up travel times unrounded and round each stop time once ([#236](https://github.com/SchweizerischeBundesbahnen/netzgrafik-editor-converter/issues/236)) ([07ca644](https://github.com/SchweizerischeBundesbahnen/netzgrafik-editor-converter/commit/07ca644657b5473570e692a25f93ca899ca530d9)), closes [#233](https://github.com/SchweizerischeBundesbahnen/netzgrafik-editor-converter/issues/233)
+
 ## [4.1.0](https://github.com/SchweizerischeBundesbahnen/netzgrafik-editor-converter/compare/v4.0.0...v4.1.0) (2026-10-19)
 
 

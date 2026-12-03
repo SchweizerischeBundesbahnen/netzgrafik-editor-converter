@@ -238,6 +238,7 @@ public class NetworkGraphicConverter<T> {
         String category = lookup.categories.get(train.getCategoryId()).getShortName();
         String lineId = createTransitLineId(train, sequence.get(RouteDirection.FORWARD), category);
         builder.addTransitLine(lineId, category);
+        builder.setTransitLineOperatingDays(lineId, lookup.times.get(train.getTrainrunTimeCategoryId()).getWeekday());
 
         // add transit route for each direction the train operates in
         sequence.forEach((direction, sections) -> createAndAddTransitRoute(lineId, train, part, sections, direction));

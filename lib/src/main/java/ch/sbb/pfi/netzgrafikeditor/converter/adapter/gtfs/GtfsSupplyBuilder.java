@@ -31,20 +31,25 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 public class GtfsSupplyBuilder extends BaseSupplyBuilder<GtfsSchedule> {
 
     public static final String ROUTE_NAME_FORMAT = "%s: %s - %s";
+    private static final List<Integer> EVERY_DAY = List.of(1, 2, 3, 4, 5, 6, 7);
 
     private final List<Stop> stops = new ArrayList<>();
     private final List<Route> routes = new ArrayList<>();
     private final List<Trip> trips = new ArrayList<>();
     private final List<StopTime> stopTimes = new ArrayList<>();
     private final List<Transfer> transfers = new ArrayList<>();
+    private final Map<String, List<Integer>> operatingDaysByLine = new HashMap<>();
+    private final Map<List<Integer>, Calendar> calendars = new LinkedHashMap<>();
 
     private final Set<String> createdRoutes = new HashSet<>();
     private final Map<String, Integer> tripCounts = new HashMap<>();
@@ -89,6 +94,42 @@ public class GtfsSupplyBuilder extends BaseSupplyBuilder<GtfsSchedule> {
     }
 
     @Override
+    public void setTransitLineOperatingDays(String lineId, List<Integer> weekdays) {
+        if (weekdays == null || weekdays.isEmpty()) {
+            return;
+        }
+        if (weekdays.stream().anyMatch(day -> day == null || day < 1 || day > 7)) {
+            log.warn("Unsupported operating weekdays {} for line {}, retaining the daily calendar", weekdays, lineId);
+            return;
+        }
+        operatingDaysByLine.put(lineId, weekdays.stream().distinct().sorted().toList());
+    }
+
+    private Calendar calendarFor(String lineId) {
+        return calendars.computeIfAbsent(operatingDaysByLine.getOrDefault(lineId, EVERY_DAY),
+                GtfsSupplyBuilder::createCalendar);
+    }
+
+    private static Calendar createCalendar(List<Integer> weekdays) {
+        String serviceId = weekdays.equals(EVERY_DAY) ? Calendar.DEFAULT_ID : "weekday-" + weekdays.stream()
+                .map(String::valueOf).collect(Collectors.joining("-"));
+        return Calendar.builder()
+                .serviceId(serviceId)
+                .monday(availability(weekdays, 1))
+                .tuesday(availability(weekdays, 2))
+                .wednesday(availability(weekdays, 3))
+                .thursday(availability(weekdays, 4))
+                .friday(availability(weekdays, 5))
+                .saturday(availability(weekdays, 6))
+                .sunday(availability(weekdays, 7))
+                .build();
+    }
+
+    private static Calendar.Type availability(List<Integer> weekdays, int day) {
+        return weekdays.contains(day) ? Calendar.Type.AVAILABLE : Calendar.Type.NOT_AVAILABLE;
+    }
+
+    @Override
     protected void buildDeparture(VehicleAllocation vehicleAllocation) {
 
         String routeId = vehicleAllocation.getDepartureInfo().getTransitRouteInfo().getId();
@@ -97,9 +138,10 @@ public class GtfsSupplyBuilder extends BaseSupplyBuilder<GtfsSchedule> {
         List<RouteElement> currentRouteElements = routeElements.get(routeId);
 
         // create and add trip
+        String lineId = vehicleAllocation.getDepartureInfo().getTransitRouteInfo().getTransitLineInfo().getId();
         trips.add(Trip.builder()
-                .routeId(vehicleAllocation.getDepartureInfo().getTransitRouteInfo().getTransitLineInfo().getId())
-                .serviceId(Calendar.DEFAULT_ID)
+                .routeId(lineId)
+                .serviceId(calendarFor(lineId).getServiceId())
                 .tripId(tripId)
                 .tripHeadsign(currentRouteElements.getLast().getStopFacilityInfo().getId())
                 .build());
@@ -205,6 +247,7 @@ public class GtfsSupplyBuilder extends BaseSupplyBuilder<GtfsSchedule> {
                 .routes(routes)
                 .trips(trips)
                 .stopTimes(stopTimes)
+                .calendars(new ArrayList<>(calendars.values()))
                 .transfers(transfers)
                 .build();
     }

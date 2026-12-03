@@ -159,7 +159,8 @@ public class GtfsScheduleWriter implements ConverterSink<GtfsSchedule> {
         if (zip) {
             Path zipFilePath = directory.resolve(GTFS_ZIP);
             try (ZipOutputStream zipOutputStream = new ZipOutputStream(
-                    Files.newOutputStream(zipFilePath, StandardOpenOption.CREATE))) {
+                    Files.newOutputStream(zipFilePath, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
+                            StandardOpenOption.WRITE))) {
                 writeToZip(List.of(result.getFeedInfo()), zipOutputStream, GtfsFile.FEED_INFO);
                 writeToZip(result.getAgencies(), zipOutputStream, GtfsFile.AGENCY);
                 writeToZip(result.getStops(), zipOutputStream, GtfsFile.STOPS);
@@ -195,13 +196,14 @@ public class GtfsScheduleWriter implements ConverterSink<GtfsSchedule> {
     }
 
     private <T> void writeToFile(List<T> list, GtfsFile gtfsFile) throws IOException {
+        Path filePath = directory.resolve(gtfsFile.fileName);
         if (isOmitted(list, gtfsFile)) {
+            Files.deleteIfExists(filePath);
             return;
         }
 
-        Path filePath = directory.resolve(gtfsFile.fileName);
-
-        try (OutputStream writer = Files.newOutputStream(filePath, StandardOpenOption.CREATE)) {
+        try (OutputStream writer = Files.newOutputStream(filePath, StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
             writeList(list, gtfsFile.clazz, writer);
         }
     }

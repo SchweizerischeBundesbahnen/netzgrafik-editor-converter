@@ -3,12 +3,20 @@ package ch.sbb.pfi.netzgrafikeditor.converter.core.supply;
 import ch.sbb.pfi.netzgrafikeditor.converter.util.time.ServiceDayTime;
 
 import java.time.Duration;
+import java.util.List;
 
 public interface SupplyBuilder<T> {
 
     SupplyBuilder<T> addStopFacility(String id, String name, double x, double y);
 
     SupplyBuilder<T> addTransitLine(String id, String category);
+
+    /**
+     * Operating weekdays of the line (1 = Monday, 7 = Sunday). Formats representing a single service day may ignore
+     * this information. Missing or empty lists retain the existing service-day behavior.
+     */
+    default void setTransitLineOperatingDays(String lineId, List<Integer> weekdays) {
+    }
 
     SupplyBuilder<T> addTransitRoute(String id, String lineId, String originStopId, Duration dwellTimeAtOrigin, StopAccess access);
 

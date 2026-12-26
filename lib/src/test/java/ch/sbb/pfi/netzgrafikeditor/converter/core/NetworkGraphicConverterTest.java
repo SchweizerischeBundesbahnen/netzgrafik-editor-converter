@@ -262,6 +262,23 @@ class NetworkGraphicConverterTest {
     }
 
     @Test
+    void run_noHaltOverridesCategoryDwellTime(@TempDir Path directory) throws IOException {
+        configureServiceDay(ServiceDayTime.MIN, ServiceDayTime.NOON, ServiceDayBoundary.FULL);
+        when(source.load()).thenReturn(modify(TestCase.SIMPLE, directory, networkGraphic -> {
+            for (JsonNode node : networkGraphic.get("nodes")) {
+                if (node.get("betriebspunktName").asText().equals("A")) {
+                    ((ObjectNode) node.get("trainrunCategoryHaltezeiten").get("HaltezeitA"))
+                            .put("no_halt", true).put("haltezeit", 2);
+                }
+            }
+        }));
+        converter.run();
+
+        verify(builder).addTransitRoute("IC_A_D_FORWARD", "IC_A_D", "A", Duration.ZERO,
+                StopAccess.BOARDING_AND_ALIGHTING);
+    }
+
+    @Test
     void run_missingDwellTimeFallsBackToConnectionTime(@TempDir Path directory) throws IOException {
         configureServiceDay(ServiceDayTime.MIN, ServiceDayTime.NOON, ServiceDayBoundary.FULL);
         when(source.load()).thenReturn(modify(TestCase.SIMPLE, directory, NetworkGraphicConverterTest::removeDwellTimeAtA));
